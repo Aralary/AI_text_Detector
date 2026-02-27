@@ -4,29 +4,46 @@ from features import extract_features, load_gpt2
 
 
 def main():
-    # Обучение на датасете HC3
+    # Обучение / загрузка из кэша
     pipeline, X_test, y_test = train_on_hc3(
         model_path="detector.pkl",
         subset="all",
         test_size=0.2
     )
 
-    # Оценка качества — F1-score основная метрика
+    # Оценка качества
     evaluate(X_test, y_test, pipeline)
 
-    # Пример классификации новых текстов
-    print("\n=== Пример классификации ===")
+    # Загружаем GPT-2 один раз для интерактивного режима
+    print("\nЗагрузка GPT-2 для классификации...")
     gpt2_model, tokenizer = load_gpt2()
-    examples = [
-        "I think the best way to learn programming is just to practice every day.",
-        "The optimal approach to learning programming involves consistent daily practice "
-        "combined with systematic study of fundamental concepts and algorithms."
-    ]
-    for text in examples:
-        features = extract_features(text, gpt2_model, tokenizer)
-        pred = pipeline.predict([features])[0]
-        label = "Синтетический" if pred == 1 else "Человеческий"
-        print(f"  [{label}] {text[:60]}...")
+
+    # Интерактивный режим
+    print("\n=== Интерактивный детектор AI-текста ===")
+    print("Введите текст для анализа. Для выхода нажмите Ctrl+C.\n")
+
+    while True:
+        try:
+            text = input(">>> Введите текст: ").strip()
+
+            if not text:
+                print("  ⚠️  Пустой ввод, попробуйте снова.\n")
+                continue
+
+            features = extract_features(text, gpt2_model, tokenizer)
+            pred = pipeline.predict([features])[0]
+            proba = pipeline.predict_proba([features])[0]
+
+            label = "🤖 Синтетический (AI)" if pred == 1 else "🧑 Человеческий"
+            confidence = proba[pred] * 100
+
+            print(f"\n  Результат:    {label}")
+            print(f"  Уверенность:  {confidence:.1f}%")
+            print(f"  (AI: {proba[1]*100:.1f}%  |  Человек: {proba[0]*100:.1f}%)\n")
+
+        except KeyboardInterrupt:
+            print("\n\nВыход. До свидания!")
+            break
 
 
 if __name__ == "__main__":
